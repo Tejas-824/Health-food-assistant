@@ -20,16 +20,24 @@ export default function Home() {
   const [goal, setGoal] = useState<Goal>("low_sugar");
   const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState("");
+  const [food, setFood] = useState("");
 
-  async function check(q: string, g: Goal) {
+// "ask" uses AI, "check" is plain search
+  async function check(q: string, g: Goal, route: "ask" | "check" = "check") {
     if (!q.trim()) return;
     setStatus("Checking the shelf...");
     setResult(null);
 
     try {
-      const res = await fetch(`/api/check?q=${encodeURIComponent(q)}&goal=${g}`);
+      const res = await fetch(`/api/${route}?q=${encodeURIComponent(q)}&goal=${g}`);
       if (!res.ok) throw new Error();
-      setResult(await res.json());
+      const data = await res.json();
+
+      if (route === "ask") {
+        setFood(data.food);
+        setGoal(data.goal);
+      }
+      setResult(data);
       setStatus("");
     } catch {
       setStatus("Could not check that food. Look at the terminal for the error.");
@@ -44,7 +52,7 @@ export default function Home() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            check(query, goal);
+            check(query, goal, "ask");
           }}
         >
           <div className="goals">
@@ -55,7 +63,7 @@ export default function Home() {
                 aria-pressed={goal === g}
                 onClick={() => {
                   setGoal(g);
-                  check(query, g);
+                  check(food, g);
                 }}
               >
                 {GOALS[g].label}
@@ -67,7 +75,7 @@ export default function Home() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Name a packaged food"
+              placeholder="Is Coke Zero low in sugar?"
               aria-label="Food name"
             />
             <button type="submit">Check food</button>
@@ -109,7 +117,7 @@ export default function Home() {
                       key={p.barcode}
                       onClick={() => {
                         const q = `${p.name} ${p.brand ?? ""}`;
-                        setQuery(q);
+                        setFood(q);
                         check(q, goal);
                       }}
                     >
