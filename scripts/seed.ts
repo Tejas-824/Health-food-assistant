@@ -7,6 +7,7 @@ const CATEGORIES = [
   "en:crisps",
   "en:fruit-juices",
   "en:sodas",
+  "en:instant-noodles",
 ];
 
 const toNumber = (v: unknown) =>
@@ -29,7 +30,8 @@ async function main() {
   for (const category of CATEGORIES) {
     const url =
       "https://world.openfoodfacts.org/api/v2/search" +
-      `?categories_tags=${category}&sort_by=unique_scans_n&page_size=30` +
+      `?categories_tags=${category}&countries_tags=en:india` +
+      "&sort_by=unique_scans_n&page_size=30" +
       "&fields=code,product_name,brands,nutriments";
 
     const res = await fetch(url, {
