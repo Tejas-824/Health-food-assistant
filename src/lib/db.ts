@@ -6,6 +6,9 @@ const pool = new Pool({
   allowExitOnIdle: true,
 });
 
+// Neon closes idle connections; log it instead of crashing
+pool.on("error", (err) => console.log("Idle database connection closed:", err.message));
+
 // Run queries as sql`...`, with values passed safely
 export async function sql(strings: TemplateStringsArray, ...values: unknown[]) {
   const text = strings.reduce((query, part, i) => `${query}$${i}${part}`);

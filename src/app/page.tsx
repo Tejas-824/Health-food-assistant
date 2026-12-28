@@ -5,7 +5,7 @@ import { GOALS, type Goal, type Verdict } from "@/lib/health";
 import type { Product } from "@/lib/db";
 
 type Result =
-  | { found: false }
+  | { found: false; message?: string; others?: Product[] }
   | { found: true; product: Product; others: Product[]; verdict: Verdict; reason: string };
 
 const STAMPS: Record<Verdict, string> = {
@@ -30,17 +30,17 @@ export default function Home() {
 
     try {
       const res = await fetch(`/api/${route}?q=${encodeURIComponent(q)}&goal=${g}`);
-      if (!res.ok) throw new Error();
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
 
       if (route === "ask") {
-        setFood(data.food);
-        setGoal(data.goal);
+        setFood(data.food ?? "");
+        if (data.goal) setGoal(data.goal);
       }
       setResult(data);
       setStatus("");
-    } catch {
-      setStatus("Could not check that food. Look at the terminal for the error.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not check that food.");
     }
   }
 
@@ -89,7 +89,7 @@ export default function Home() {
           {!status && !result && <p>Pick a goal and name a food. Your slip prints here.</p>}
 
           {result && !result.found && (
-            <p>That food is not on our shelf. Try a shorter name or the brand.</p>
+            <p>{result.message ?? "That food is not on our shelf. Try a shorter name or the brand."}</p>
           )}
 
           {result?.found && (
@@ -109,23 +109,24 @@ export default function Home() {
               <p className={`stamp ${result.verdict}`}>{STAMPS[result.verdict]}</p>
               <p>{result.reason}</p>
 
-              {result.others.length > 0 && (
-                <div className="others">
-                  <p>Did you mean:</p>
-                  {result.others.map((p) => (
-                    <button
-                      key={p.barcode}
-                      onClick={() => {
-                        const q = `${p.name} ${p.brand ?? ""}`;
-                        setFood(q);
-                        check(q, goal);
-                      }}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+          {result?.others && result.others.length > 0 && (
+            <div className="others">
+              <p>Did you mean:</p>
+              {result.others.map((p) => (
+                <button
+                  key={p.barcode}
+                  onClick={() => {
+                    const q = `${p.name} ${p.brand ?? ""}`;
+                    setFood(q);
+                    setQuery(q);
+                    check(q, goal);
+                  }}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
             </>
           )}
         </div>

@@ -1,14 +1,21 @@
 import { sql, type Product } from "./db";
 
 export async function findProducts(query: string) {
-  // Every word must appear in the name or brand
-  const patterns = query.trim().split(/\s+/).map((word) => `%${word}%`);
+  const patterns = query
+    .slice(0, 100)
+    .split(/[\s-]+/)
+    .filter((word) => word.length > 1)
+    .slice(0, 8)
+    // Treat % _ \ as normal letters, not search symbols
+    .map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+
+  if (patterns.length === 0) return [];
 
   const rows = await sql`
-    SELECT * FROM products
+    SELECT *, name ILIKE ANY(${patterns}) AS name_match FROM products
     WHERE (name || ' ' || COALESCE(brand, '')) ILIKE ALL(${patterns})
-    ORDER BY LENGTH(name)
+    ORDER BY name ILIKE ALL(${patterns}) DESC, name_match DESC, LENGTH(name)
     LIMIT 5
   `;
-  return rows as Product[];
+  return rows as (Product & { name_match: boolean })[];
 }
