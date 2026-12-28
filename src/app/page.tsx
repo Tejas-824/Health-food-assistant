@@ -1,69 +1,127 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useState } from "react";
+import { GOALS, type Goal, type Verdict } from "@/lib/health";
+import type { Product } from "@/lib/db";
+
+type Result =
+  | { found: false }
+  | { found: true; product: Product; others: Product[]; verdict: Verdict; reason: string };
+
+const STAMPS: Record<Verdict, string> = {
+  good: "Good pick",
+  okay: "Now and then",
+  avoid: "Put it back",
+  unknown: "Can't tell",
+};
 
 export default function Home() {
+  const [query, setQuery] = useState("");
+  const [goal, setGoal] = useState<Goal>("low_sugar");
+  const [result, setResult] = useState<Result | null>(null);
+  const [status, setStatus] = useState("");
+
+  async function check(q: string, g: Goal) {
+    if (!q.trim()) return;
+    setStatus("Checking the shelf...");
+    setResult(null);
+
+    try {
+      const res = await fetch(`/api/check?q=${encodeURIComponent(q)}&goal=${g}`);
+      if (!res.ok) throw new Error();
+      setResult(await res.json());
+      setStatus("");
+    } catch {
+      setStatus("Could not check that food. Look at the terminal for the error.");
+    }
+  }
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <main>
+      <section>
+        <h1>Should it go in your basket?</h1>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            check(query, goal);
+          }}
+        >
+          <div className="goals">
+            {(Object.keys(GOALS) as Goal[]).map((g) => (
+              <button
+                type="button"
+                key={g}
+                aria-pressed={goal === g}
+                onClick={() => {
+                  setGoal(g);
+                  check(query, g);
+                }}
+              >
+                {GOALS[g].label}
+              </button>
+            ))}
+          </div>
+
+          <div className="search">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Name a packaged food"
+              aria-label="Food name"
             />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <button type="submit">Check food</button>
+          </div>
+        </form>
+      </section>
+
+      <div className="slot" aria-live="polite">
+        <div className="receipt">
+          {status && <p>{status}</p>}
+          {!status && !result && <p>Pick a goal and name a food. Your slip prints here.</p>}
+
+          {result && !result.found && (
+            <p>That food is not on our shelf. Try a shorter name or the brand.</p>
+          )}
+
+          {result?.found && (
+            <>
+              <h2>{result.product.name}</h2>
+              <p>{result.product.brand}</p>
+
+              <dl>
+                {(Object.keys(GOALS) as Goal[]).map((g) => (
+                  <div key={g} className={g === goal ? "picked" : ""}>
+                    <dt>{GOALS[g].name}</dt>
+                    <dd>{result.product[GOALS[g].field] ?? "?"} g</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <p className={`stamp ${result.verdict}`}>{STAMPS[result.verdict]}</p>
+              <p>{result.reason}</p>
+
+              {result.others.length > 0 && (
+                <div className="others">
+                  <p>Did you mean:</p>
+                  {result.others.map((p) => (
+                    <button
+                      key={p.barcode}
+                      onClick={() => {
+                        const q = `${p.name} ${p.brand ?? ""}`;
+                        setQuery(q);
+                        check(q, goal);
+                      }}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

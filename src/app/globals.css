@@ -1,49 +1,101 @@
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --counter: #2438c7;
+  --paper: #fdfdfb;
+  --ink: #17163a;
+  --tag: #ffd23f;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* { box-sizing: border-box; margin: 0; }
+
+body { background: var(--counter); color: var(--paper); min-height: 100vh; }
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 64px 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 48px;
+  align-items: start;
 }
 
-html {
-  height: 100%;
+h1 { font-size: clamp(3rem, 7vw, 5.5rem); line-height: 0.95; margin-bottom: 40px; }
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #ff8fc7; outline-offset: 3px; }
+
+.goals { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+
+/* Goals look like shelf price tags */
+.goals button {
+  border: 0;
+  padding: 10px 16px 10px 30px;
+  color: var(--ink);
+  background: radial-gradient(circle at 14px 50%, var(--counter) 5px, var(--paper) 6px);
+  transform: rotate(-2deg);
+}
+.goals button:nth-child(even) { transform: rotate(2deg); }
+.goals button[aria-pressed="true"] {
+  background: radial-gradient(circle at 14px 50%, var(--counter) 5px, var(--tag) 6px);
+  font-weight: 700;
 }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+.search { display: flex; flex-wrap: wrap; gap: 8px; }
+.search input { flex: 1; min-width: 200px; padding: 14px; border: 0; color: var(--ink); background: var(--paper); }
+.search button { padding: 14px 20px; border: 0; background: var(--tag); color: var(--ink); font-weight: 700; }
+
+.slot { border-top: 14px solid var(--ink); border-radius: 8px; }
+
+.receipt {
+  position: relative;
+  margin: 0 16px;
+  padding: 32px 28px;
+  background: var(--paper);
+  color: var(--ink);
 }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Torn paper edge */
+.receipt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+  background: conic-gradient(from -45deg at bottom, #0000, var(--paper) 1deg 90deg, #0000 91deg) 50% / 24px 100%;
+  transform: scaleY(-1);
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
+dl { margin: 24px 0; border-block: 2px dashed var(--ink); padding: 12px 0; }
+dl div { display: flex; justify-content: space-between; padding: 4px 6px; }
+dl .picked { background: var(--tag); font-weight: 700; }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.stamp {
+  width: fit-content;
+  margin: 24px auto;
+  padding: 8px 20px;
+  border: 5px double currentColor;
+  font-size: 2rem;
+  font-weight: 800;
+  transform: rotate(-8deg);
+  animation: stamp 0.25s ease-out;
 }
+.good { color: #087a46; }
+.okay { color: #9a5b00; }
+.avoid { color: #c4162a; }
+.unknown { color: #55546b; }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+@keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(2); } }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
+
+.others { margin-top: 24px; }
+.others button {
+  display: block;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--counter);
+  text-decoration: underline;
+  text-align: left;
 }
