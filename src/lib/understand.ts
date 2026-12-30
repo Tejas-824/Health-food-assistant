@@ -25,5 +25,11 @@ const prompt = ChatPromptTemplate.fromMessages([
 
 export async function understand(question: string, lastFood: string) {
   const model = new ChatGroq({ model: "openai/gpt-oss-20b", temperature: 0, maxRetries: 2 });
-  return prompt.pipe(model.withStructuredOutput(schema)).invoke({ question, lastFood });
+
+  const chain = prompt
+    .pipe(model.withStructuredOutput(schema, { method: "functionCalling" }))
+    // The model sometimes returns a bad format, so try again
+    .withRetry({ stopAfterAttempt: 3 });
+
+  return chain.invoke({ question, lastFood });
 }
