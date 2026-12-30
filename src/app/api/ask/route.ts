@@ -1,5 +1,6 @@
 import { run } from "@/lib/graph";
 import { GOALS, type Goal } from "@/lib/health";
+import { isLimited } from "@/lib/rate-limit";
 
 const reply = (message: string) => Response.json({ found: false, message });
 
@@ -13,6 +14,9 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (await isLimited(request)) {
+      return Response.json({ error: "Too many questions. Wait a minute." }, { status: 429 });
+    }    
     return Response.json(await run({ question, goal: selected }));
   } catch (error) {
     console.error(error);
