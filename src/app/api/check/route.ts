@@ -1,4 +1,4 @@
-import { answer } from "@/lib/answer";
+import { run } from "@/lib/graph";
 import { GOALS, type Goal } from "@/lib/health";
 
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    return Response.json(await answer(query, goal));
+    return Response.json(await run({ food: query, goal }));
   } catch (error) {
     console.error(error);
     return Response.json({ error: "Search failed. Try again shortly." }, { status: 500 });

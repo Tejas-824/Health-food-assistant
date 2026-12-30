@@ -6,7 +6,17 @@ import type { Product } from "@/lib/db";
 
 type Result =
   | { found: false; message?: string; others?: Product[] }
-  | { found: true; product: Product; others: Product[]; verdict: Verdict; reason: string };
+  | {
+      found: true;
+      product: Product;
+      others: Product[];
+      verdict: Verdict;
+      reason: string;
+      swap?: Product;
+    };
+
+const isDrink = (product: Product) =>
+  ["en:fruit-juices", "en:sodas"].includes(product.category);
 
 function summary(product: Product, goal: Goal, verdict: Verdict) {
   const name = GOALS[goal].name.toLowerCase();
@@ -22,9 +32,8 @@ function summary(product: Product, goal: Goal, verdict: Verdict) {
       : { good: `Low in ${name}`, okay: `Moderate in ${name}`, avoid: `High in ${name}` };
 
   // Show drinks per glass, which is easier to picture than 100 ml
-  const isDrink = ["en:fruit-juices", "en:sodas"].includes(product.category);
-  const amount = Number((isDrink ? value * 2.5 : value).toFixed(1));
-  const portion = isDrink ? "A 250 ml glass" : "Every 100 g";
+  const amount = Number((isDrink(product) ? value * 2.5 : value).toFixed(1));
+  const portion = isDrink(product) ? "A 250 ml glass" : "Every 100 g";
 
   // One teaspoon of sugar is about 4 g
   const spoons = Math.round(amount / 4);
@@ -43,7 +52,7 @@ export default function Home() {
   const [status, setStatus] = useState("");
   const [food, setFood] = useState("");
 
-// "ask" uses AI, "check" is plain search
+  // "ask" uses AI, "check" is plain search
   async function check(q: string, g: Goal, route: "ask" | "check" = "check") {
     if (!q.trim()) return;
     setStatus("Checking the shelf...");
@@ -63,6 +72,14 @@ export default function Home() {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not check that food.");
     }
+  }
+
+  // Used when the user clicks a suggested product
+  function pick(product: Product) {
+    const q = `${product.name} ${product.brand ?? ""}`;
+    setFood(q);
+    setQuery(q);
+    check(q, goal);
   }
 
   return (
@@ -97,7 +114,8 @@ export default function Home() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Is Coke Zero low in sugar?"
-              aria-label="Food name"
+              aria-label="Food question"
+              maxLength={200}
             />
             <button type="submit">Check food</button>
           </div>
@@ -118,16 +136,13 @@ export default function Home() {
               <h2>{result.product.name}</h2>
               <p>{result.product.brand}</p>
 
-
-                            <div className={`verdict ${result.verdict}`}>
+              <div className={`verdict ${result.verdict}`}>
                 <h3>{summary(result.product, goal, result.verdict).title}</h3>
                 <p>{summary(result.product, goal, result.verdict).detail}</p>
                 <p>{result.reason}</p>
               </div>
 
-                            <p className="note">
-                Per 100 {["en:fruit-juices", "en:sodas"].includes(result.product.category) ? "ml" : "g"}
-              </p>
+              <p className="note">Per 100 {isDrink(result.product) ? "ml" : "g"}</p>
 
               <dl>
                 {(Object.keys(GOALS) as Goal[]).map((g) => (
@@ -138,29 +153,28 @@ export default function Home() {
                 ))}
               </dl>
 
+              {result.swap && (
+                <div className="others">
+                  <p>A better choice for this goal:</p>
+                  <button onClick={() => pick(result.swap!)}>{result.swap.name}</button>
+                </div>
+              )}
+
               <p className="note">
                 Sugar, salt and fat levels follow UK label guidance, not an Indian standard.
               </p>
+            </>
+          )}
 
           {result?.others && result.others.length > 0 && (
             <div className="others">
               <p>Did you mean:</p>
               {result.others.map((p) => (
-                <button
-                  key={p.barcode}
-                  onClick={() => {
-                    const q = `${p.name} ${p.brand ?? ""}`;
-                    setFood(q);
-                    setQuery(q);
-                    check(q, goal);
-                  }}
-                >
+                <button key={p.barcode} onClick={() => pick(p)}>
                   {p.name}
                 </button>
               ))}
             </div>
-          )}
-            </>
           )}
         </div>
       </div>
