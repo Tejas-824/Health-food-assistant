@@ -15,6 +15,23 @@ type Result =
       swap?: Product;
     };
 
+// TypeScript doesn't fully know the browser's speech feature, so describe what we use
+type Recognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: (e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void;
+  onerror: (e: { error: string }) => void;
+  onend: () => void;
+};
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => Recognition;
+  webkitSpeechRecognition?: new () => Recognition;
+};
+
 const isDrink = (product: Product) =>
   ["en:fruit-juices", "en:sodas", "en:beverages"].includes(product.category);
 
@@ -45,25 +62,44 @@ function summary(product: Product, goal: Goal, verdict: Verdict) {
   return { title: titles[verdict], detail: `${portion} has ${amount} g of ${name}${extra}.` };
 }
 
+// Read the answer aloud
+function say(result: Result, goal: Goal) {
+  let text = "That food is not on our shelf.";
+
+  if (result.found) {
+    const { title, detail } = summary(result.product, goal, result.verdict);
+    text = `${result.product.name}. ${title}. ${detail}`;
+  } else if (result.message) {
+    text = result.message;
+  }
+
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
 export default function Home() {
   const [query, setQuery] = useState("");
   const [goal, setGoal] = useState<Goal>("low_sugar");
   const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState("");
   const [food, setFood] = useState("");
-  // One conversation per page load
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState("");
+  const mic = useRef<Recognition | null>(null);
   // One conversation per page load
   const thread = useRef("");
 
   // "ask" uses AI, "check" is plain search
-  async function check(q: string, g: Goal, route: "ask" | "check" = "check") {
+  async function check(q: string, g: Goal, route: "ask" | "check" = "check", aloud = false) {
     if (!q.trim()) return;
     setStatus("Checking the shelf...");
     setResult(null);
 
     try {
       thread.current ||= crypto.randomUUID();
-      const res = await fetch(`/api/${route}?q=${encodeURIComponent(q)}&goal=${g}&thread=${thread.current}`);
+      const res = await fetch(
+        `/api/${route}?q=${encodeURIComponent(q)}&goal=${g}&thread=${thread.current}`,
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
@@ -73,9 +109,69 @@ export default function Home() {
       }
       setResult(data);
       setStatus("");
+      if (aloud) say(data, data.goal ?? g);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not check that food.");
     }
+  }
+
+  function listen() {
+    // Pressing the button again stops the mic
+    if (listening) {
+      mic.current?.stop();
+      return;
+    }
+
+    const speech = window as SpeechWindow;
+    const SpeechApi = speech.SpeechRecognition ?? speech.webkitSpeechRecognition;
+
+    if (!SpeechApi) {
+      setVoiceNote("Voice isn't supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const recognition = new SpeechApi();
+    recognition.lang = "en-IN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    let heard = "";
+    let error = "";
+    // We decide when to stop: 7 seconds to start, 2 seconds of pause after words
+    let timer = setTimeout(() => recognition.stop(), 7000);
+    const limit = setTimeout(() => recognition.stop(), 15000);
+
+    recognition.onresult = (e) => {
+      heard = Array.from(e.results, (r) => r[0].transcript).join("").slice(0, 200);
+      setQuery(heard);
+      clearTimeout(timer);
+      timer = setTimeout(() => recognition.stop(), 2000);
+    };
+    recognition.onerror = (e) => {
+      error = e.error;
+    };
+    recognition.onend = () => {
+      clearTimeout(timer);
+      clearTimeout(limit);
+      setListening(false);
+
+      if (error === "not-allowed") {
+        setVoiceNote("Mic is blocked. Allow it in your browser's address bar.");
+      } else if (heard) {
+        setVoiceNote("Mic off. Got your question.");
+        check(heard, goal, "ask", true);
+      } else if (error && error !== "no-speech") {
+        setVoiceNote("Mic off. Voice didn't work, so please type your question.");
+      } else {
+        setVoiceNote("Mic off. I didn't hear anything. Press Speak to try again.");
+      }
+    };
+
+    mic.current = recognition;
+    setListening(true);
+    setVoiceNote("Listening. Ask one question, then pause.");
+    recognition.start();
   }
 
   // Used when the user clicks a suggested product
@@ -94,6 +190,7 @@ export default function Home() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setVoiceNote("");
             check(query, goal, "ask");
           }}
         >
@@ -122,7 +219,11 @@ export default function Home() {
               maxLength={200}
             />
             <button type="submit">Check food</button>
+            <button type="button" onClick={listen} className={listening ? "mic on" : "mic"}>
+              {listening ? "Stop" : "Speak"}
+            </button>
           </div>
+          <p className="voice" role="status">{voiceNote}</p>
         </form>
       </section>
 

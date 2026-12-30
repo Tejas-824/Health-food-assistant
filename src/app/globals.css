@@ -99,3 +99,20 @@ dl .picked { background: var(--tag); font-weight: 700; }
 
 .note { margin-top: 24px; font-size: 0.85rem; }
 .note + dl { margin-top: 8px; }
+
+.voice { min-height: 1.5em; margin-top: 12px; }
+
+.search .mic.on { background: #c4162a; color: #fff; }
+.mic.on::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #fff;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink { 50% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .mic.on::before { animation: none; } }
