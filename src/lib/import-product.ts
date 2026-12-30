@@ -9,10 +9,11 @@ const toNumber = (v: unknown) =>
   v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v);
 
 export async function importProducts(food: string) {
+  // Brand names are saved like "parle-g": lowercase, with hyphens
+  const brand = food.toLowerCase().trim().replace(/\s+/g, "-");
   const url =
-    "https://world.openfoodfacts.org/cgi/search.pl?action=process&json=1&search_simple=1" +
-    `&search_terms=${encodeURIComponent(food)}` +
-    "&tagtype_0=countries&tag_contains_0=contains&tag_0=india&page_size=10" +
+    "https://world.openfoodfacts.org/api/v2/search" +
+    `?brands_tags=${encodeURIComponent(brand)}&countries_tags=en:india&page_size=10` +
     "&fields=code,product_name,product_name_en,brands,categories_tags,nutriments";
 
   const request = () =>
