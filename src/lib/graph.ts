@@ -24,6 +24,7 @@ const State = Annotation.Root({
   goal: Annotation<Goal>,
   result: Annotation<Result | null>,
   imported: Annotation<boolean>,
+  importFailed: Annotation<boolean>,  
 });
 
 type S = typeof State.State;
@@ -44,9 +45,14 @@ async function understandStep({ question, food: lastFood, goal: selected }: S) {
   return { food: name, goal: goal === "not_said" ? selected : goal };
 }
 
-async function findStep({ food }: S) {
+async function findStep({ food, importFailed }: S) {
   const matches = await findProducts(food);
-  if (matches.length === 0) return { result: { found: false } };
+  if (matches.length === 0) {
+    const message = importFailed
+      ? "Not saved yet, and Open Food Facts isn't responding. Try again in a few minutes."
+      : undefined;
+    return { result: { found: false, message } };
+  }
 
   const [product, ...others] = matches;
   if (!product.name_match) {
@@ -69,10 +75,11 @@ async function swapStep({ result, goal }: S) {
 async function importStep({ food }: S) {
   try {
     await importProducts(food);
+    return { imported: true };
   } catch (error) {
     console.error("Import failed:", error);
+    return { imported: true, importFailed: true };
   }
-  return { imported: true };
 }
 
 const graph = new StateGraph(State)
@@ -108,7 +115,7 @@ export async function run(
 ) {
   const state = await graph.invoke(
     // Memory keeps old values, so reset what belongs to one turn
-    { ...input, question: input.question ?? "", result: null, imported: false },
+    { ...input, question: input.question ?? "", result: null, imported: false, importFailed: false },
     { configurable: { thread_id: threadId } },
   );
   return { ...state.result, food: state.food ?? "", goal: state.goal };

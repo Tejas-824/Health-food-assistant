@@ -15,10 +15,19 @@ export async function importProducts(food: string) {
     "&tagtype_0=countries&tag_contains_0=contains&tag_0=india&page_size=10" +
     "&fields=code,product_name,product_name_en,brands,categories_tags,nutriments";
 
-  const res = await fetch(url, {
-    headers: { "User-Agent": "HealthFoodAssistant/0.1 (learning project)" },
-    signal: AbortSignal.timeout(8000),
-  });
+  const request = () =>
+    fetch(url, {
+      headers: { "User-Agent": "HealthFoodAssistant/0.1 (learning project)" },
+      signal: AbortSignal.timeout(8000),
+    });
+
+  let res = await request();
+
+  // 503 is often temporary, so wait a moment and try once more
+  if (res.status === 503) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    res = await request();
+  }
   if (!res.ok) throw new Error(`Open Food Facts error ${res.status}`);
 
   const { products } = await res.json();
