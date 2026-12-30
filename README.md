@@ -6,7 +6,11 @@ Ask whether a packaged food suits your goal: low sugar, low salt, low saturated 
 
 1. LangChain and a Groq model read the question.
 2. LangGraph controls the steps: understand, find, check, swap.
-3. Plain code decides the verdict, not the AI.
+3. A missing food is imported from Open Food Facts, then searched again.
+4. Chat memory handles follow-ups like "what about salt?".
+5. Plain code decides the verdict, not the AI.
+
+Voice input works in Chrome or Edge.
 
 ## Built with
 
@@ -19,16 +23,6 @@ Create a `.env` file:
 ```
 DATABASE_URL=your_postgres_url
 GROQ_API_KEY=your_groq_key
-```
-
-Run this in your database:
-
-```sql
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE TABLE IF NOT EXISTS rate_limits (
-  ip TEXT, minute BIGINT, count INT NOT NULL,
-  PRIMARY KEY (ip, minute)
-);
 ```
 
 Then:
