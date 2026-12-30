@@ -17,5 +17,15 @@ export async function findProducts(query: string) {
     ORDER BY name ILIKE ALL(${patterns}) DESC, name_match DESC, LENGTH(name)
     LIMIT 5
   `;
-  return rows as (Product & { name_match: boolean })[];
+  type Match = Product & { name_match: boolean };
+  if (rows.length > 0) return rows as Match[];
+
+  // No exact match, so look for similar spellings. The user must pick one.
+  const close = await sql`
+    SELECT *, false AS name_match FROM products
+    WHERE word_similarity(${query.slice(0, 100)}, name || ' ' || COALESCE(brand, '')) > 0.5
+    ORDER BY word_similarity(${query.slice(0, 100)}, name || ' ' || COALESCE(brand, '')) DESC
+    LIMIT 5
+  `;
+  return close as Match[];
 }

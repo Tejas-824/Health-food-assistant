@@ -71,23 +71,10 @@ dl { margin: 24px 0; border-block: 2px dashed var(--ink); padding: 12px 0; }
 dl div { display: flex; justify-content: space-between; padding: 4px 6px; }
 dl .picked { background: var(--tag); font-weight: 700; }
 
-.stamp {
-  width: fit-content;
-  margin: 24px auto;
-  padding: 8px 20px;
-  border: 5px double currentColor;
-  font-size: 2rem;
-  font-weight: 800;
-  transform: rotate(-8deg);
-  animation: stamp 0.25s ease-out;
-}
 .good { color: #087a46; }
 .okay { color: #9a5b00; }
 .avoid { color: #c4162a; }
 .unknown { color: #55546b; }
-
-@keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(2); } }
-@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
 
 .others { margin-top: 24px; }
 .others button {
@@ -99,3 +86,16 @@ dl .picked { background: var(--tag); font-weight: 700; }
   text-decoration: underline;
   text-align: left;
 }
+
+.verdict { margin-top: 24px; }
+.verdict h3 { font-size: 2rem; line-height: 1.1; }
+.verdict p { color: var(--ink); }
+
+.verdict h3 { padding-left: 14px; border-left: 8px solid currentColor; }
+.verdict.good h3 { color: #087a46; }
+.verdict.okay h3 { color: #9a5b00; }
+.verdict.avoid h3 { color: #c4162a; }
+.verdict p { margin-top: 12px; }
+
+.note { margin-top: 24px; font-size: 0.85rem; }
+.note + dl { margin-top: 8px; }

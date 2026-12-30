@@ -26,15 +26,16 @@ export function checkHealth(product: Product, goal: Goal) {
     return { verdict: "unknown" as Verdict, reason: `${name} is not listed for this product.` };
   }
 
-  let verdict: Verdict;
+  const isDrink = DRINKS.includes(product.category);
+  const unit = isDrink ? "100 ml" : "100 g";
+  const has = `This has ${Number(value.toFixed(2))} g per ${unit}.`;
+
   if (goal === "high_protein") {
-    // Our own simple cut-offs for protein
-    verdict = value >= 10 ? "good" : value >= 5 ? "okay" : "avoid";
-  } else {
-    const [low, high] = LIMITS[DRINKS.includes(product.category) ? "drink" : "food"][goal];
-    verdict = value <= low ? "good" : value <= high ? "okay" : "avoid";
+    const verdict: Verdict = value >= 10 ? "good" : value >= 5 ? "okay" : "avoid";
+    return { verdict, reason: `${has} We count 10 g or more as high, and under 5 g as low.` };
   }
 
-  const unit = DRINKS.includes(product.category) ? "100 ml" : "100 g";
-  return { verdict, reason: `${name}: ${value} g per ${unit}.` };
+  const [low, high] = LIMITS[isDrink ? "drink" : "food"][goal];
+  const verdict: Verdict = value <= low ? "good" : value <= high ? "okay" : "avoid";
+  return { verdict, reason: `${has} Low is ${low} g or less, and high is over ${high} g.` };
 }

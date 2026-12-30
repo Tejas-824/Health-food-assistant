@@ -8,7 +8,7 @@ export async function answer(food: string, goal: Goal) {
 
   const [product, ...others] = matches;
   if (!product.name_match) {
-    return { found: false, message: "I only matched the brand. Pick a product:", others: matches };
+    return { found: false, message: "No exact match. Pick a product:", others: matches };
   }
   return { found: true, product, others, ...checkHealth(product, goal) };
 }

@@ -8,12 +8,33 @@ type Result =
   | { found: false; message?: string; others?: Product[] }
   | { found: true; product: Product; others: Product[]; verdict: Verdict; reason: string };
 
-const STAMPS: Record<Verdict, string> = {
-  good: "Good pick",
-  okay: "Now and then",
-  avoid: "Put it back",
-  unknown: "Can't tell",
-};
+function summary(product: Product, goal: Goal, verdict: Verdict) {
+  const name = GOALS[goal].name.toLowerCase();
+  const value = product[GOALS[goal].field];
+
+  if (value === null || verdict === "unknown") {
+    return { title: `No ${name} information`, detail: "The label data is missing." };
+  }
+
+  const titles =
+    goal === "high_protein"
+      ? { good: "High in protein", okay: "Some protein", avoid: "Low in protein" }
+      : { good: `Low in ${name}`, okay: `Moderate in ${name}`, avoid: `High in ${name}` };
+
+  // Show drinks per glass, which is easier to picture than 100 ml
+  const isDrink = ["en:fruit-juices", "en:sodas"].includes(product.category);
+  const amount = Number((isDrink ? value * 2.5 : value).toFixed(1));
+  const portion = isDrink ? "A 250 ml glass" : "Every 100 g";
+
+  // One teaspoon of sugar is about 4 g
+  const spoons = Math.round(amount / 4);
+  const extra =
+    goal === "low_sugar" && spoons > 0
+      ? `, about ${spoons} ${spoons === 1 ? "teaspoon" : "teaspoons"}`
+      : "";
+
+  return { title: titles[verdict], detail: `${portion} has ${amount} g of ${name}${extra}.` };
+}
 
 export default function Home() {
   const [query, setQuery] = useState("");
@@ -97,6 +118,17 @@ export default function Home() {
               <h2>{result.product.name}</h2>
               <p>{result.product.brand}</p>
 
+
+                            <div className={`verdict ${result.verdict}`}>
+                <h3>{summary(result.product, goal, result.verdict).title}</h3>
+                <p>{summary(result.product, goal, result.verdict).detail}</p>
+                <p>{result.reason}</p>
+              </div>
+
+                            <p className="note">
+                Per 100 {["en:fruit-juices", "en:sodas"].includes(result.product.category) ? "ml" : "g"}
+              </p>
+
               <dl>
                 {(Object.keys(GOALS) as Goal[]).map((g) => (
                   <div key={g} className={g === goal ? "picked" : ""}>
@@ -106,8 +138,9 @@ export default function Home() {
                 ))}
               </dl>
 
-              <p className={`stamp ${result.verdict}`}>{STAMPS[result.verdict]}</p>
-              <p>{result.reason}</p>
+              <p className="note">
+                Sugar, salt and fat levels follow UK label guidance, not an Indian standard.
+              </p>
 
           {result?.others && result.others.length > 0 && (
             <div className="others">
