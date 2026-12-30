@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GOALS, type Goal, type Verdict } from "@/lib/health";
 import type { Product } from "@/lib/db";
 
@@ -51,6 +51,9 @@ export default function Home() {
   const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState("");
   const [food, setFood] = useState("");
+  // One conversation per page load
+  // One conversation per page load
+  const thread = useRef("");
 
   // "ask" uses AI, "check" is plain search
   async function check(q: string, g: Goal, route: "ask" | "check" = "check") {
@@ -59,7 +62,8 @@ export default function Home() {
     setResult(null);
 
     try {
-      const res = await fetch(`/api/${route}?q=${encodeURIComponent(q)}&goal=${g}`);
+      thread.current ||= crypto.randomUUID();
+      const res = await fetch(`/api/${route}?q=${encodeURIComponent(q)}&goal=${g}&thread=${thread.current}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
