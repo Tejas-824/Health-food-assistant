@@ -4,6 +4,8 @@ import { checkHealth, GOALS, type Goal } from "./health";
 const RANK = { good: 0, okay: 1, avoid: 2, unknown: 3 };
 
 export async function findSwap(product: Product, goal: Goal) {
+  // "other" holds unrelated foods, so don't compare them
+  if (product.category === "other") return undefined;  
   const rows = (await sql`
     SELECT * FROM products WHERE category = ${product.category}
   `) as Product[];

@@ -16,7 +16,7 @@ const LIMITS = {
   drink: { low_sugar: [2.5, 11.25], low_salt: [0.3, 0.75], low_sat_fat: [0.75, 2.5] },
 };
 
-const DRINKS = ["en:fruit-juices", "en:sodas"];
+const DRINKS = ["en:fruit-juices", "en:sodas", "en:beverages"];
 
 export function checkHealth(product: Product, goal: Goal) {
   const { field, name } = GOALS[goal];

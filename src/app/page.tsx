@@ -16,7 +16,7 @@ type Result =
     };
 
 const isDrink = (product: Product) =>
-  ["en:fruit-juices", "en:sodas"].includes(product.category);
+  ["en:fruit-juices", "en:sodas", "en:beverages"].includes(product.category);
 
 function summary(product: Product, goal: Goal, verdict: Verdict) {
   const name = GOALS[goal].name.toLowerCase();

@@ -1,0 +1,44 @@
+import { sql } from "./db";
+
+const CATEGORIES = [
+  "en:breakfast-cereals", "en:biscuits", "en:yogurts", "en:crisps",
+  "en:fruit-juices", "en:sodas", "en:instant-noodles",
+];
+
+const toNumber = (v: unknown) =>
+  v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v);
+
+export async function importProducts(food: string) {
+  const url =
+    "https://world.openfoodfacts.org/cgi/search.pl?action=process&json=1&search_simple=1" +
+    `&search_terms=${encodeURIComponent(food)}` +
+    "&tagtype_0=countries&tag_contains_0=contains&tag_0=india&page_size=10" +
+    "&fields=code,product_name,product_name_en,brands,categories_tags,nutriments";
+
+  const res = await fetch(url, {
+    headers: { "User-Agent": "HealthFoodAssistant/0.1 (learning project)" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Open Food Facts error ${res.status}`);
+
+  const { products } = await res.json();
+
+  for (const p of products) {
+    const name = p.product_name_en || p.product_name;
+    if (!p.code || !name) continue;
+
+    const tags: string[] = p.categories_tags ?? [];
+    const category =
+      CATEGORIES.find((c) => tags.includes(c)) ??
+      (tags.includes("en:beverages") ? "en:beverages" : "other");
+    const n = p.nutriments ?? {};
+
+    await sql`
+      INSERT INTO products (barcode, name, brand, category, sugars, salt, sat_fat, protein)
+      VALUES (${p.code}, ${name}, ${p.brands ?? null}, ${category},
+        ${toNumber(n.sugars_100g)}, ${toNumber(n.salt_100g)},
+        ${toNumber(n["saturated-fat_100g"])}, ${toNumber(n.proteins_100g)})
+      ON CONFLICT (barcode) DO NOTHING
+    `;
+  }
+}

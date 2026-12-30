@@ -5,6 +5,7 @@ import { findSwap } from "./swap";
 import { checkHealth, type Goal, type Verdict } from "./health";
 import type { Product } from "./db";
 import { checkpointer } from "./memory";
+import { importProducts } from "./import-product";
 
 type Result = {
   found: boolean;
@@ -22,6 +23,7 @@ const State = Annotation.Root({
   food: Annotation<string>,
   goal: Annotation<Goal>,
   result: Annotation<Result | null>,
+  imported: Annotation<boolean>,
 });
 
 type S = typeof State.State;
@@ -64,15 +66,34 @@ async function swapStep({ result, goal }: S) {
   return { result: { ...result!, swap: await findSwap(result!.product!, goal) } };
 }
 
+async function importStep({ food }: S) {
+  try {
+    await importProducts(food);
+  } catch (error) {
+    console.error("Import failed:", error);
+  }
+  return { imported: true };
+}
+
 const graph = new StateGraph(State)
   .addNode("understand", understandStep)
+  .addNode("importProduct", importStep)
   .addNode("findProduct", findStep)
   .addNode("checkHealth", healthStep)
   .addNode("suggestSwap", swapStep)
   // Clicks already know the food, so they skip the AI
   .addConditionalEdges(START, (s) => (s.question ? "understand" : "findProduct"), ["understand", "findProduct"])
   .addConditionalEdges("understand", (s) => (s.result ? END : "findProduct"), ["findProduct", END])
-  .addConditionalEdges("findProduct", (s) => (s.result?.found ? "checkHealth" : END), ["checkHealth", END])
+  .addConditionalEdges(
+    "findProduct",
+    (s) => {
+      if (s.result?.found) return "checkHealth";
+      // Import only for typed questions with no matches, and only once
+      return s.question && !s.result?.others && !s.imported ? "importProduct" : END;
+    },
+    ["checkHealth", "importProduct", END],
+  )
+  .addEdge("importProduct", "findProduct")
   .addConditionalEdges(
     "checkHealth",
     (s) => (s.result?.verdict === "okay" || s.result?.verdict === "avoid" ? "suggestSwap" : END),
@@ -87,7 +108,7 @@ export async function run(
 ) {
   const state = await graph.invoke(
     // Memory keeps old values, so reset what belongs to one turn
-    { ...input, question: input.question ?? "", result: null },
+    { ...input, question: input.question ?? "", result: null, imported: false },
     { configurable: { thread_id: threadId } },
   );
   return { ...state.result, food: state.food ?? "", goal: state.goal };
